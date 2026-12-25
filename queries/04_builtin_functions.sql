@@ -1,7 +1,10 @@
+-- Built-in string, date and numeric functions
+
 USE SCOUTINGDB;
 GO
 
-SELECT 
+-- String functions on prospect names
+SELECT
     UPPER(Name) AS UpperName,
     LOWER(Name) AS LowerName,
     LEN(Name) AS NameLength,
@@ -12,33 +15,38 @@ SELECT
     REPLACE(Name, 'a', '@') AS ReplacedText
 FROM PROSPECT;
 
-SELECT 
+-- Character codes, trimming, searching and replacing on organization names
+SELECT
     Name,
     ASCII(LEFT(Name, 1)) AS FirstLetterASCII,
     CHAR(ASCII(LEFT(Name, 1))) AS CharFromASCII,
-    LTRIM(TRIM(Name)) AS CleanName,
+    TRIM(Name) AS CleanName,
     REPLICATE('*', 3) + SPACE(1) + Name AS StarredName,
     CHARINDEX('e', Name) AS PositionOfE,
     PATINDEX('%FC%', Name) AS ContainsFC,
     STUFF(Name, 1, 3, 'NEW') AS StuffedName
 FROM ORGANIZATION;
 
-SELECT 
+-- Date parts and age. CalculateAge gives completed years; DATEDIFF alone can be one year too high.
+SELECT
     DOB,
     YEAR(DOB) AS BirthYear,
     MONTH(DOB) AS BirthMonth,
     DAY(DOB) AS BirthDay,
     DATENAME(MONTH, DOB) AS MonthName,
-    DATEDIFF(YEAR, DOB, GETDATE()) AS Age
+    DATEDIFF(YEAR, DOB, GETDATE()) AS YearBoundariesCrossed,
+    dbo.CalculateAge(DOB, GETDATE()) AS Age
 FROM PROSPECT;
 
-SELECT 
+-- Date arithmetic on contract offers
+SELECT
     OfferDate,
-    ISDATE(CAST(OfferDate AS VARCHAR)) AS IsValidDate,
-    DATEADD(YEAR, ContractYears, OfferDate) AS CalculatedExpirationDate
+    ISDATE(CAST(OfferDate AS VARCHAR(10))) AS IsValidDate,
+    DATEADD(YEAR, ContractYears, OfferDate) AS ContractEndIfSignedOnOfferDate
 FROM CONTRACT_OFFER;
 
-SELECT 
+-- Arithmetic on report ratings
+SELECT
     OverallRating,
     ABS(OverallRating - 10) AS PointsFromPerfect,
     SQUARE(OverallRating) AS ScoreSquared,
@@ -46,11 +54,11 @@ SELECT
     POWER(OverallRating, 3) AS ScoreCubed
 FROM REPORT;
 
-SELECT 
+-- Rounding weekly salaries
+SELECT
     WeeklySalary,
     CEILING(WeeklySalary / 3.0) AS CeilingDivision,
     FLOOR(WeeklySalary / 3.0) AS FloorDivision,
-    ROUND(WeeklySalary, -3) AS RoundedToThousands,
-    RAND() AS RandomMultiplier
+    ROUND(WeeklySalary, -3) AS RoundedToThousands
 FROM CONTRACT_OFFER;
 GO

@@ -1,0 +1,31 @@
+name: SQL tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sql-server:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start SQL Server
+        run: |
+          cp .env.example .env
+          docker compose up -d --wait --wait-timeout 300
+      - name: Build the database
+        run: ./scripts/setup.sh
+      - name: Build it again, to check that setup can be repeated
+        run: ./scripts/setup.sh
+      - name: Run all queries
+        run: ./scripts/run_sql.sh queries/*.sql
+      - name: Check the results
+        run: ./scripts/run_sql.sh tests/check_results.sql
+      - name: Show the database log on failure
+        if: failure()
+        run: docker compose logs --tail 100

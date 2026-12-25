@@ -1,0 +1,209 @@
+-- Football scouting database schema (SQL Server 2022)
+-- Running this file again drops and rebuilds every table.
+
+IF DB_ID('SCOUTINGDB') IS NULL
+    CREATE DATABASE SCOUTINGDB;
+GO
+
+USE SCOUTINGDB;
+GO
+
+-- Drop child tables before their parents.
+IF OBJECT_ID('PLAYS_IN',        'U') IS NOT NULL DROP TABLE PLAYS_IN;
+IF OBJECT_ID('CONTRACT_OFFER',  'U') IS NOT NULL DROP TABLE CONTRACT_OFFER;
+IF OBJECT_ID('SKILL_GRADE',     'U') IS NOT NULL DROP TABLE SKILL_GRADE;
+IF OBJECT_ID('REPORT',          'U') IS NOT NULL DROP TABLE REPORT;
+IF OBJECT_ID('HIGHLIGHT_REEL',  'U') IS NOT NULL DROP TABLE HIGHLIGHT_REEL;
+IF OBJECT_ID('PHYSICAL_PROFILE','U') IS NOT NULL DROP TABLE PHYSICAL_PROFILE;
+IF OBJECT_ID('PROSPECT',        'U') IS NOT NULL DROP TABLE PROSPECT;
+IF OBJECT_ID('SCOUT',           'U') IS NOT NULL DROP TABLE SCOUT;
+IF OBJECT_ID('YOUTH_ACADEMY',   'U') IS NOT NULL DROP TABLE YOUTH_ACADEMY;
+IF OBJECT_ID('PRO_CLUB',        'U') IS NOT NULL DROP TABLE PRO_CLUB;
+IF OBJECT_ID('ORGANIZATION',    'U') IS NOT NULL DROP TABLE ORGANIZATION;
+IF OBJECT_ID('MATCH',           'U') IS NOT NULL DROP TABLE MATCH;
+IF OBJECT_ID('REGION',          'U') IS NOT NULL DROP TABLE REGION;
+IF OBJECT_ID('AGENT',           'U') IS NOT NULL DROP TABLE AGENT;
+GO
+
+CREATE TABLE AGENT (
+    AgentID    INT          NOT NULL,
+    Name       NVARCHAR(100) NOT NULL,
+    Phone      NVARCHAR(20)  NULL,
+    Email      NVARCHAR(100) NULL UNIQUE,
+    Agency     NVARCHAR(150) NULL,
+    Experience INT           NULL,
+    CONSTRAINT PK_AGENT PRIMARY KEY (AgentID),
+    CONSTRAINT CHK_AGENT_EXP CHECK (Experience >= 0)
+);
+GO
+
+CREATE TABLE REGION (
+    RegionID   INT           NOT NULL,
+    Name       NVARCHAR(100) NOT NULL,
+    Continent  NVARCHAR(50)  NULL,
+    Language   NVARCHAR(50)  NULL,
+    MainOffice NVARCHAR(150) NULL,
+    Budget     DECIMAL(15,2) NULL,
+    CONSTRAINT PK_REGION PRIMARY KEY (RegionID),
+    CONSTRAINT CHK_REGION_BUDGET CHECK (Budget >= 0)
+);
+GO
+
+CREATE TABLE ORGANIZATION (
+    OrgID       INT           NOT NULL,
+    Name        NVARCHAR(150) NOT NULL,
+    FoundedYear INT           NULL,
+    Stadium     NVARCHAR(150) NULL,
+    City        NVARCHAR(100) NULL,
+    Colors      NVARCHAR(100) NULL,
+    OrgType     NVARCHAR(20)  NOT NULL,
+    CONSTRAINT PK_ORGANIZATION PRIMARY KEY (OrgID),
+    CONSTRAINT CHK_ORGTYPE CHECK (OrgType IN ('YOUTH_ACADEMY','PRO_CLUB'))
+);
+GO
+
+CREATE TABLE YOUTH_ACADEMY (
+    OrgID          INT           NOT NULL,
+    EduAffiliation NVARCHAR(200) NULL,
+    DormCapacity   INT           NULL,
+    DirectorName   NVARCHAR(100) NULL,
+    Tuition        DECIMAL(12,2) NULL,
+    CONSTRAINT PK_YOUTH_ACADEMY    PRIMARY KEY (OrgID),
+    CONSTRAINT FK_YA_ORGANIZATION  FOREIGN KEY (OrgID) REFERENCES ORGANIZATION(OrgID)
+);
+GO
+
+CREATE TABLE PRO_CLUB (
+    OrgID       INT           NOT NULL,
+    League      NVARCHAR(100) NULL,
+    Budget      DECIMAL(15,2) NULL,
+    Sponsor     NVARCHAR(150) NULL,
+    FanbaseSize BIGINT        NULL,
+    CONSTRAINT PK_PRO_CLUB       PRIMARY KEY (OrgID),
+    CONSTRAINT FK_PC_ORGANIZATION FOREIGN KEY (OrgID) REFERENCES ORGANIZATION(OrgID)
+);
+GO
+
+CREATE TABLE MATCH (
+    MatchID    INT           NOT NULL,
+    Date       DATE          NULL,
+    Location   NVARCHAR(200) NULL,
+    Weather    NVARCHAR(100) NULL,
+    Referee    NVARCHAR(100) NULL,
+    FinalScore NVARCHAR(20)  NULL,
+    CONSTRAINT PK_MATCH PRIMARY KEY (MatchID)
+);
+GO
+
+CREATE TABLE SCOUT (
+    ScoutID        INT           NOT NULL,
+    Name           NVARCHAR(100) NOT NULL,
+    StartDate      DATE          NULL,
+    Phone          NVARCHAR(20)  NULL,
+    Email          NVARCHAR(100) NULL UNIQUE,
+    Specialization NVARCHAR(100) NULL,
+    RegionID       INT           NULL,
+    SupervisorID   INT           NULL,
+    CONSTRAINT PK_SCOUT            PRIMARY KEY (ScoutID),
+    CONSTRAINT FK_SCOUT_REGION     FOREIGN KEY (RegionID)     REFERENCES REGION(RegionID),
+    CONSTRAINT FK_SCOUT_SUPERVISOR FOREIGN KEY (SupervisorID) REFERENCES SCOUT(ScoutID)
+);
+GO
+
+CREATE TABLE PROSPECT (
+    PlayerID    INT           NOT NULL,
+    Name        NVARCHAR(100) NOT NULL,
+    DOB         DATE          NULL,
+    Nationality NVARCHAR(50)  NULL,
+    Foot        CHAR(1)       NULL,
+    Position    NVARCHAR(50)  NULL,
+    AgentID     INT           NULL,
+    CONSTRAINT PK_PROSPECT       PRIMARY KEY (PlayerID),
+    CONSTRAINT FK_PROSPECT_AGENT FOREIGN KEY (AgentID) REFERENCES AGENT(AgentID),
+    CONSTRAINT CHK_FOOT          CHECK (Foot IN ('L','R','B'))
+);
+GO
+
+CREATE TABLE PHYSICAL_PROFILE (
+    ProfileID   INT           NOT NULL,
+    Height      DECIMAL(5,2)  NULL,
+    Weight      DECIMAL(5,2)  NULL,
+    Wingspan    DECIMAL(5,2)  NULL,
+    SprintSpeed DECIMAL(5,2)  NULL,
+    Stamina     INT           NULL,
+    PlayerID    INT           NOT NULL UNIQUE,
+    CONSTRAINT PK_PHYSICAL_PROFILE PRIMARY KEY (ProfileID),
+    CONSTRAINT FK_PP_PROSPECT      FOREIGN KEY (PlayerID) REFERENCES PROSPECT(PlayerID),
+    CONSTRAINT CHK_PP_STAMINA      CHECK (Stamina BETWEEN 1 AND 100)
+);
+GO
+
+CREATE TABLE HIGHLIGHT_REEL (
+    VideoID    INT           NOT NULL,
+    URL        NVARCHAR(500) NULL,
+    RecordDate DATE          NULL,
+    Duration   INT           NULL,
+    Resolution NVARCHAR(20)  NULL,
+    Editor     NVARCHAR(100) NULL,
+    PlayerID   INT           NOT NULL,
+    CONSTRAINT PK_HIGHLIGHT_REEL PRIMARY KEY (VideoID),
+    CONSTRAINT FK_HR_PROSPECT    FOREIGN KEY (PlayerID) REFERENCES PROSPECT(PlayerID),
+    CONSTRAINT CHK_HR_DURATION   CHECK (Duration > 0)
+);
+GO
+
+CREATE TABLE REPORT (
+    ReportID       INT           NOT NULL,
+    Date           DATE          NULL,
+    Summary        NVARCHAR(MAX) NULL,
+    Recommendation NVARCHAR(500) NULL,
+    OverallRating  DECIMAL(4,2)  NULL,
+    ScoutID        INT           NOT NULL,
+    PlayerID       INT           NOT NULL,
+    CONSTRAINT PK_REPORT          PRIMARY KEY (ReportID),
+    CONSTRAINT FK_REPORT_SCOUT    FOREIGN KEY (ScoutID)  REFERENCES SCOUT(ScoutID),
+    CONSTRAINT FK_REPORT_PROSPECT FOREIGN KEY (PlayerID) REFERENCES PROSPECT(PlayerID),
+    CONSTRAINT CHK_REPORT_RATING  CHECK (OverallRating BETWEEN 0 AND 10)
+);
+GO
+
+CREATE TABLE SKILL_GRADE (
+    ReportID       INT           NOT NULL,
+    Category       NVARCHAR(100) NOT NULL,
+    Score          DECIMAL(4,2)  NULL,
+    Comments       NVARCHAR(MAX) NULL,
+    Potential      INT           NULL,
+    CurrentAbility INT           NULL,
+    CONSTRAINT PK_SKILL_GRADE PRIMARY KEY (ReportID, Category),
+    CONSTRAINT FK_SG_REPORT   FOREIGN KEY (ReportID) REFERENCES REPORT(ReportID) ON DELETE CASCADE,
+    CONSTRAINT CHK_SG_SCORE   CHECK (Score BETWEEN 0 AND 10),
+    CONSTRAINT CHK_SG_POT     CHECK (Potential BETWEEN 1 AND 100),
+    CONSTRAINT CHK_SG_CA      CHECK (CurrentAbility BETWEEN 1 AND 100)
+);
+GO
+
+CREATE TABLE CONTRACT_OFFER (
+    OfferID        INT           NOT NULL,
+    OfferDate      DATE          NULL,
+    WeeklySalary   DECIMAL(12,2) NULL,
+    ContractYears  INT           NULL,
+    SigningBonus   DECIMAL(12,2) NULL,
+    ExpirationDate DATE          NULL,
+    OrgID          INT           NOT NULL,
+    PlayerID       INT           NOT NULL,
+    CONSTRAINT PK_CONTRACT_OFFER PRIMARY KEY (OfferID),
+    CONSTRAINT FK_CO_PRO_CLUB    FOREIGN KEY (OrgID)    REFERENCES PRO_CLUB(OrgID),
+    CONSTRAINT FK_CO_PROSPECT    FOREIGN KEY (PlayerID) REFERENCES PROSPECT(PlayerID),
+    CONSTRAINT CHK_CO_SALARY     CHECK (WeeklySalary >= 0),
+    CONSTRAINT CHK_CO_YEARS      CHECK (ContractYears > 0)
+);
+GO
+
+CREATE TABLE PLAYS_IN (
+    OrgID   INT NOT NULL,
+    MatchID INT NOT NULL,
+    CONSTRAINT PK_PLAYS_IN        PRIMARY KEY (OrgID, MatchID),
+    CONSTRAINT FK_PI_ORGANIZATION FOREIGN KEY (OrgID)   REFERENCES ORGANIZATION(OrgID),
+    CONSTRAINT FK_PI_MATCH        FOREIGN KEY (MatchID) REFERENCES MATCH(MatchID)
+);
+GO
